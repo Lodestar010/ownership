@@ -1,10 +1,16 @@
 # .arc Naming Service — Testnet Build Spec
 
-**Status:** Draft for build (2026-10-01). Source of truth for the smart-contracts chat.
+**Status:** Updated 2026-11-26. Pricing, lifecycle, and revenue structure now state
+the decisions of 2026-11-15 (single source:
+`2026-11-22-ownership-spec-pricing-and-splitter-updated.md` in the project
+records, built from `2026-11-15-pricing-and-lifecycle-decisions.md`).
+Supersedes the free-tier pricing locked 2026-10-01 and the nine-wallet revenue
+structure approved 2026-10-05/06, wherever they conflict.
 **Target:** Arc Testnet (chain ID 5042002). No audit required for testnet.
 **Solidity:** compile with `evmVersion: "paris"` or earlier (Arc rejects PUSH0).
 
-All decisions below are locked unless marked DEFERRED. Pricing marked PLACEHOLDER — real values set later.
+All decisions below are locked unless marked DEFERRED. Pricing is SET
+(2026-11-15), no longer placeholder.
 
 ---
 
@@ -13,13 +19,19 @@ All decisions below are locked unless marked DEFERRED. Pricing marked PLACEHOLDE
 | # | Contract | Pattern | Purpose |
 |---|----------|---------|---------|
 | 1 | Registry | UUPS | namehash → owner / resolver / TTL |
-| 2 | Registrar | UUPS | registration, tiers, renewals, grace, re-release, allowlist |
+| 2 | Registrar | UUPS | registration, tiers, renewals, lifecycle, allowlist |
 | 3 | Resolver | UUPS | addr / text / contenthash / multichain records |
 | 4 | ReverseRegistrar | UUPS | reverse names, forward-verified |
-| 5 | Paymaster | ERC-4337 verifying | sponsored gas with caps and degradation |
-| 6 | Splitter | UUPS | divides income → sponsor pool / family treasury / security fund |
+| 5 | Paymaster | ERC-4337 verifying | collection pipe for all-in prices; fronts gas from the buffer float |
+| 6 | Splitter | UUPS | divides all income four ways → taxes / security (SecOps) / buffer / family treasury |
 | 7 | Marketplace | UUPS | resale listings, hold-scaled fee, clock reset |
 | 8 | BrandVault | UUPS | reserved names, ROFR claims, scheduled auctions |
+| 9 | AttestationRegistry | UUPS | education attestations (see §17) |
+| 10 | RefillEscrow (repurposed) | UUPS | small float tank for the buffer (see §9) |
+
+Retired by the 2026-11-15 decisions: the NineWalletSplitter and the three
+RegionalWallets (deployed 2026-10-06 as a rollout structure, never wired into
+the live contracts). They hold no role in the current design.
 
 Upgrade key for all: admin (Douglas → family multisig). All upgrades behind 7-day timelock.
 
@@ -33,21 +45,39 @@ Upgrade key for all: admin (Douglas → family multisig). All upgrades behind 7-
 
 ## 3. Registrar
 
-**Pricing (PLACEHOLDER values on testnet):**
-- 7+ chars: FREE. 3/4/5/6 chars: tiered one-time price (bands locked, amounts later).
+**Pricing (SET 2026-11-15; one-time, no rent, no recurring fees anywhere):**
+- By length: 3 chars $100 · 4 chars $25 · 5 chars $5 · 6 chars $1 · 7+ chars $0.10.
 - 1–2 chars: locked, not registrable (until Phase 3+ special allocation).
-- Family/verified allowlist: fee-exempt (office manages list; members hold keys).
+- Bulk curve (per sender, by lifetime root-registration count; registrations
+  only): name 1 $0.10 · names 2–100 $0.25 · names 101–1,000 $0.50 · names
+  1,001+ $5.00. The two top bands are a deliberate wall (10,000 names ≈
+  $45,475 total).
+- Prices are all-in: the price covers the transaction itself (see §6).
+- Family/verified allowlist: fee-exempt, gated on the orientation attestation
+  (see §17; office manages the list, members hold keys).
 
-**Terms & renewal:**
-- 2-year terms. Renewal FREE forever.
-- Activity auto-renews: any owner-initiated use (record update, transfer, subname creation) resets the term.
-- Annual ping is off-chain (wallet computes expiry locally, one-click sponsored renew).
-- 90-day grace: only previous owner can renew.
-- After grace: name parks — resolution stops, owner can reclaim (one click) for 1 extra year.
-- After park: ordinary names return to public pool; premium (<7) names return via premium path (tier price).
-- Brand-vault names (Merkle proof of reservation) cannot register here — see §8.
+**Lifecycle (REPLACED 2026-11-15 — exactly two years from last use to resale):**
+- Any owner-initiated use (record update, transfer, subname creation) is
+  activity and resets the last-use clock. The owner may also keep-click. No
+  charge for renewal by activity, ever.
+- **Year 1 — dormant:** a name with no activity for a year is dormant. It
+  still resolves. Any activity or keep-click resets the clock.
+- **Year 2 — held:** after a full year with no activity, the name is held.
+  Resolution goes dark — the name stops answering — but its records are not
+  erased. The previous owner may reclaim it during this year for $0.10, or
+  for their original registration cost if that was higher. Reclaim restores
+  the name exactly as it was.
+- **After Year 2:** an unclaimed name returns to the pool and is sold again
+  at normal pricing.
+- Brand-vault names (Merkle proof of reservation) cannot register here and
+  are exempt from the lifecycle release — see §8.
 
-**Anti-squat:** tier pricing + hold-scaled resale fee (see §7). No Harberger, no transfer restrictions.
+**Agent traffic (ADDED 2026-11-15):** permitted agent traffic carries a
+$0.01 per-transaction fee, drawn at the permit line as a discipline and spam
+floor. Human use of a name carries no protocol fee. Agent fees are ordinary
+income through the Splitter.
+
+**Anti-squat:** tier pricing + bulk wall + hold-scaled resale fee (see §7). No Harberger, no transfer restrictions.
 
 ## 4. Resolver
 
@@ -58,48 +88,89 @@ Upgrade key for all: admin (Douglas → family multisig). All upgrades behind 7-
 
 - `setName` / `claim`; resolvers MUST forward-verify (resolve the claimed name back to the caller) before displaying.
 
-## 6. Paymaster (ERC-4337 verifying)
+## 6. Paymaster (ERC-4337 verifying) — collection pipe
 
-- Sponsors: registrations, renewals, record updates, parent-authorized subname creation. NOT premium-auction bids.
-- Caps per account per day: 5 registrations / 50 record updates / 20 subnames / 50 renewals. Tunable.
-- Two tiers: public caps; family/verified allowlist higher caps. No identity proof at launch.
-- Degradation: healthy → normal; low balance → auto-tighten; near-empty → free tier pauses. User-paid txs always work.
-- Controls: tighten instant; loosen via 7-day timelock; pause/unpause instant; signer rotation admin-only; sponsor withdrawals ONLY to vault address + timelock.
-- Stakes with the EntryPoint (ERC-7562) so bundlers accept its validation-phase quota accounting.
-- Trust boundary: can sponsor, cannot take names, touch user funds, or block user-paid txs.
+Prices are all-in (DECIDED 2026-11-15): gas is inside the price. The
+paymaster stops being a subsidy and becomes the collection pipe — it fronts
+gas at a flat price while real gas varies; the buffer (§9) eats the
+difference on expensive transactions and refills on cheap ones.
+
+- Sponsorship as a free service is retired. Transfers, record updates, and
+  subnames carry no protocol fee, and their gas is the user's own (on Arc, a
+  fraction of a cent).
+- The paymaster's EntryPoint deposit is funded from the buffer float
+  (RefillEscrow as float tank, §9), not from a sponsor pool.
+- Fail-closed validation stays: the paymaster only touches operations on its
+  allowlist, and it can never take names or block user-paid transactions.
+- Contract-level collection mechanics (charge point, flat-price quoting,
+  caps under the new model) are set in the pre-mainnet drips-and-pricing
+  pass, before the audit scope freeze, and the new flows go through security
+  review again (decision of 2026-11-15).
 
 ## 7. Marketplace
 
 - Optional listing contract: seller sets price → buyer pays → atomic transfer.
-- Commons fee on each sale, scaled by seller hold duration: fast flip ≈ 20%, 2+ year hold ≈ 2%. Exact curve PLACEHOLDER.
+- Commons fee on each sale, scaled by seller hold duration along the locked
+  quadratic decay curve: 20% of sale price at day 0 falling to a 2% floor at
+  two years (`feeBps = 200 + 1800*(730-daysHeld)^2/730^2`). LOCKED.
 - Fee → Splitter. P2P transfers unrestricted (no royalty enforcement off-venue).
-- Every resale resets the name's term to a full 2 years and re-enrolls buyer in the renewal cycle. Vault claim/auction wins do the same.
+- Every resale resets the name's last-use clock and hold-clock: the buyer
+  starts the lifecycle fresh. Vault claim/auction wins do the same.
 
 ## 8. BrandVault
 
 - Merkle root of reserved names (testnet: small sample list; mainnet: Fortune 1000 + famous marks + Arc ecosystem incl. `circle.arc`).
-- Vault-held reservations do not expire: the Registrar exempts vault-owned names from park/release (enforced on-chain).
+- Vault-held reservations do not expire: the Registrar exempts vault-owned names from the lifecycle release (enforced on-chain).
 - ROFR: mark holder claims at tier price. Verification manual at first (corporate domain / USPTO record → allowlisted address).
 - Unclaimed names: public English auctions in scheduled batches; rate enforced on-chain (e.g. max N new auctions / month — PLACEHOLDER).
 - Claims and auctions are mutually exclusive per name (a live auction blocks its claim; a pending claim blocks its auction).
-- Claim and auction winners get a fresh 2-year term and a restarted hold-clock, same as marketplace sales.
+- Claim and auction winners get a fresh last-use clock and a restarted hold-clock, same as marketplace sales.
 - Proceeds → Splitter.
 - Competing claimants (Delta rule): first verified wins the bare name; runner-up offered descriptive variant + same package.
-- Brand packages (product, mostly off-chain at first): name + on-chain verified-org mark + subname fleet + revocability choice + API + support. Annual price → family treasury. PLACEHOLDER.
+- Brand packages (product, mostly off-chain at first): name + on-chain verified-org mark + subname fleet + revocability choice + API + support. Package revenue is Ownership income and runs through the Splitter. Price PLACEHOLDER.
 
 ## 9. Splitter
 
-- Receives: tier sales, marketplace fees, auction proceeds, outsider matching fees, B2B/package revenue, sponsor placements.
-- Divides by percentage to three purpose-wallets: **sponsor pool**, **family treasury**, **security fund**. Ratios PLACEHOLDER.
+- Receives ALL Ownership income: registrations (length tiers and bulk
+  bands), short-name prices, reclaim payments, agent fees, marketplace fees,
+  auction proceeds, outsider matching fees, B2B/package revenue, sponsor
+  placements.
+- Divides FOUR ways (SET 2026-11-15): **Taxes 30% · SecOps (security fund)
+  40% · Buffer 5% · Family treasury 25%.**
+  - Taxes: a reserve set aside off the top for the tax bill. All Splitter
+    receipts are business income at receipt; the bucket is the reserve, paid
+    out as quarterly estimates if amounts become material.
+  - SecOps: audits, bounties, monitoring.
+  - Buffer: the shock absorber for all-in pricing (§6).
+  - Family treasury: DJ's personal bonus for making the service — NOT a
+    business-overhead account; once split, its contents are unencumbered.
+    It is a family wallet DJ assigns and manages himself — not a Lodestar
+    account (Lodestar never moves assets) — and it carries no timelock for
+    DJ's own moves. Wallet assignment and succession are handled in Eight
+    Bells (DEFERRED).
+- **Buffer mechanics (established 2026-11-15):**
+  - RefillEscrow is repurposed as a small float tank for the buffer.
+  - The Buffer address carries a holding cap; overflow routes onward to
+    SecOps in the same transaction.
+  - SecOps carries its own working cap; its overflow routes onward to the
+    family treasury. Chain: Buffer → SecOps → Family treasury.
+  - Above-limit refills are held, watcher-warned, and released only on DJ's
+    manual (guardian) approval.
+  - Cap and threshold numbers are calibration, set at build time.
 - Percentage changes: admin, timelocked.
-- Wallet addresses are deploy-time parameters. Ownership (Douglas / trust / entity) DEFERRED to trust-law review.
+- Wallet addresses are deploy-time parameters; the family treasury address
+  is assigned by DJ (see above). Ownership of the other wallets (Douglas /
+  trust / entity) DEFERRED to trust-law review.
 
 ## 10. Subnames
 
-- Parent owner authorizes creation (paymaster sponsors 20/day).
+- Parent owner authorizes creation. Subnames carry no protocol fee; gas is the user's own.
 - Subname expiry ≤ parent expiry (bound to parent).
 - Revocability: parent-level setting, default revocable; flippable to permanent.
 - Parent-set pricing, free default.
+- ScriptGuard's mixed-script block applies to `registerSubname()` identically
+  to `register()` (decided 2026-10-13; built, tested, and live since the
+  2026-10-21 timelock batch — standing behavior, not new work).
 
 ## 11. Key-compromise playbook (no new code)
 
@@ -107,19 +178,19 @@ No global kill-switch. On suspected compromise: (1) pause paymaster (instant —
 
 ## 12. Phases
 
-- **Phase 0 (now):** testnet. Demo app, no real names, placeholder pricing, sample vault list.
-- **Phase 1:** family alpha, mainnet, allowlist, free. Requires audit first.
+- **Phase 0 (now):** testnet. Demo app, placeholder-era names, sample vault list. The 2026-11-15 pricing/lifecycle/splitter decisions are applied to the testnet contracts in the update this spec describes, ahead of the pre-mainnet pass.
+- **Phase 1:** family alpha, mainnet, allowlist. Requires audit first.
 - **Phase 2:** verified users/partners.
-- **Phase 3:** public, paymaster live with caps. 1–2 chars unlock via special allocation.
+- **Phase 3:** public, paymaster live as collection pipe. 1–2 chars unlock via special allocation.
 
 **Gate:** no mainnet deployment holding the real root before audit (contest sweep → fix → traditional audit → bounty).
 
 ## 13. Explicitly deferred (not testnet blockers)
 
-- Exact tier prices, split ratios, fee curves, auction rate, package prices — set later (first-pass sheet: `pricing/arc-tier-pricing-first-pass.xlsx`).
+- Paymaster collection mechanics and buffer cap/threshold calibration — pre-mainnet drips-and-pricing pass (see §6, §9).
+- Family treasury wallet assignment and succession — DJ, in Eight Bells.
 - Trademark dispute process beyond the vault (needed before public phase).
 - IPFS pinning strategy (needed before frontend/DID launch).
-- Gas measurement — do it on testnet, replace the $0.01 illustration.
 - Wallet/root ownership (trust-law review).
 - Succession re-walk (tracked separately).
 
@@ -134,8 +205,8 @@ Goal: curb misspelled/imposter scam names (e.g. `nkie.arc`). A "must be a real w
 
 ## 15. Deploy checklist (testnet)
 - [ ] Deploy registry, registrar, resolver, reverse registrar, paymaster, splitter, marketplace, brand vault
-- [ ] Wire deploy-time params: admin, splitter wallets (test addresses), paymaster signer, vault address, placeholder tiers, sample Merkle root
-- [ ] Register test names incl. subnames; exercise renewal, grace, park, resale, auction
+- [ ] Wire deploy-time params: admin, splitter wallets, paymaster signer, vault address, tier + bulk pricing (SET 2026-11-15), sample Merkle root
+- [ ] Register test names incl. subnames; exercise lifecycle (dormant → held → reclaim → pool), resale, auction
 - [ ] Measure real gas per operation; record in §13 follow-up
 - [ ] Demo app resolves names via standard interfaces
 
