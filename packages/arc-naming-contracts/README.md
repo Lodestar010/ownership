@@ -87,9 +87,9 @@ await tx.wait();
 console.log("myname.arc is yours!");
 ```
 
-## Example 4: Check the paymaster (gas sponsorship)
+## Example 4: Check the paymaster
 
-The **paymaster** can pay gas for your users' transactions, so they don't need testnet funds. Before relying on it, check it has deposit left:
+Prices in Ownership are all-in — the price covers the transaction itself — and the **paymaster** is the collection pipe those prices run through. Check its deposit like this:
 
 ```typescript
 import { ethers } from "ethers";
@@ -102,7 +102,7 @@ const deposit = await paymaster.depositBalance();
 console.log("Paymaster deposit:", ethers.formatEther(deposit), "USDC");
 ```
 
-Sponsoring a real transaction uses the ERC-4337 flow (build a user operation, get the paymaster's signature, submit via a bundler like Pimlico). That's more involved — see the [integration matrix](../../INTEGRATION_MATRIX.md) "gasless transactions" row, and the reference script `scripts/test-paymaster-bundler.ts` in the main repo.
+Running a transaction through the paymaster uses the ERC-4337 flow (build a user operation, get the paymaster's signature, submit via a bundler like Pimlico). That's more involved — see the [integration matrix](../../INTEGRATION_MATRIX.md) "gasless transactions" row, and the reference script `scripts/test-paymaster-bundler.ts` in the main repo.
 
 ## What's in the box
 

@@ -88,7 +88,7 @@ Resolution is deterministic and needs no trusted server. Given `did:arc:<address
      `"deactivated": true`.
 
 No new contract is required for v1: document extensions ride on the existing
-resolver text-record flow (which the paymaster sponsors).
+resolver text-record flow.
 
 ### 3.3 Update
 
@@ -96,7 +96,8 @@ resolver text-record flow (which the paymaster sponsors).
   This is intentional — the base identifier is stable and self-certifying.
 - **Document layer:** the name owner updates `did:*` text records via the normal
   record-update flow (add/remove delegates, service endpoints, link/unlink names).
-  Updates are owner-authorized and, for linked names, gas-sponsored.
+  Updates are owner-authorized. Record updates carry no protocol fee; priced
+  actions run all-in through the paymaster.
 - A dedicated on-chain DID registry (delegates, rotation without identifier
   change) is reserved for a future version and is NOT part of v0.1.
 

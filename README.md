@@ -4,7 +4,7 @@
 **Yours outright and freely.**
 
 
-Ownership is an ENS-style naming service native to Arc, offering `.arc` names through 9 UUPS-upgradeable smart contracts governed by a 7-day timelock.
+Ownership is an ENS-style naming service native to Arc, Circle's public blockchain network, offering `.arc` names through 9 UUPS-upgradeable smart contracts governed by a 7-day timelock, with a guardian role limited to emergency actions. Ownership is an independent, self-funded project — not a Circle product.
 
 
 ## Links
@@ -21,7 +21,9 @@ Ownership is an ENS-style naming service native to Arc, offering `.arc` names th
 
 
 - **9 UUPS-upgradeable contracts** — registry, registrar, resolver, reverse registrar, marketplace, brand vault, fee splitter, attestation registry, and an ERC-4337 paymaster — all behind a **7-day timelock**.
-- **Free names, sponsored gas** — names of 7+ characters are free with no renewal rent; short names are tiered. A verifying ERC-4337 paymaster sponsors gas in USDC.
+- **Priced once, held outright** — names are bought once, priced in tiers by length (longer names sit in the lowest tier; each step shorter costs more; one- and two-character names are locked), with no rent. Every price is all-in, covering the transaction itself: the ERC-4337 paymaster collects the price as the transaction runs. Transfers, record updates, and subnames carry no protocol fee for human use; permitted agent traffic is metered per transaction.
+- **Two years from last use** — a name in use renews at no charge; after a year untouched it is held for a year so its owner can reclaim it, then it returns to the pool.
+- **Marketplace** — resale fees fall the longer a name is held, highest on a fast resale and lowest after two years; peer-to-peer transfers are unrestricted.
 - **On-chain brand protection** — a Merkle-reserved vault guards trademarked names.
 - **did:arc** — a W3C-compatible decentralized identity method anchored to Arc, defined in [DID_ARC_METHOD_SPEC.md](DID_ARC_METHOD_SPEC.md).
 
@@ -29,10 +31,10 @@ Ownership is an ENS-style naming service native to Arc, offering `.arc` names th
 ## Status
 
 
-**Testnet only — contracts unaudited. Audit gates mainnet.**
+**Testnet only — contracts unaudited.**
 
 
-Live on Arc testnet (chain ID `5042002`). Verified deployment addresses: [deployments/arc-testnet-addresses.md](deployments/arc-testnet-addresses.md). Full testnet spec: [TESTNET_SPEC.md](TESTNET_SPEC.md).
+Live on Arc testnet (chain ID `5042002`). Arc mainnet is live; names there will be registered fresh, and testnet names do not carry over. Verified deployment addresses: [deployments/arc-testnet-addresses.md](deployments/arc-testnet-addresses.md). Full testnet spec: [TESTNET_SPEC.md](TESTNET_SPEC.md).
 
 
 ## For developers
