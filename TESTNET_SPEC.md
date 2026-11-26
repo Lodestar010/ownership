@@ -133,8 +133,9 @@ difference on expensive transactions and refills on cheap ones.
 
 - Receives ALL Ownership income: registrations (length tiers and bulk
   bands), short-name prices, reclaim payments, agent fees, marketplace fees,
-  auction proceeds, outsider matching fees, B2B/package revenue, sponsor
-  placements.
+  auction proceeds, B2B/package revenue, sponsor placements. (The October
+  build's outsider matching fee is not carried forward — the 2026-11-15
+  decisions do not include it, and whitepaper v2.0 removes it.)
 - Divides FOUR ways (SET 2026-11-15): **Taxes 30% · SecOps (security fund)
   40% · Buffer 5% · Family treasury 25%.**
   - Taxes: a reserve set aside off the top for the tax bill. All Splitter

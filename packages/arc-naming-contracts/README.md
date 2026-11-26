@@ -70,7 +70,7 @@ console.log("alice.arc points to:", wallet);
 
 ## Example 3: Register a new name
 
-Registering goes through the **Registrar**. On testnet, names of 7+ characters are free except for a small matching fee that goes to the family treasury — the exact amount is read live from the contract, so your code never hardcodes it.
+Registering goes through the **Registrar**. Names are bought once, priced in tiers by length, at one all-in price — read the live quote from the contract, so your code never hardcodes it. (The deployed testnet build still runs the earlier configuration; the decided pricing lands with the pre-mainnet pass.)
 
 ```typescript
 import { ethers } from "ethers";
@@ -80,9 +80,10 @@ const provider = new ethers.JsonRpcProvider("https://rpc.testnet.arc.io");
 const signer = new ethers.Wallet(process.env.PRIVATE_KEY!, provider);
 
 const registrar = new ethers.Contract(proxies.Registrar, abis.Registrar, signer);
-const fee: bigint = await registrar.matchingFee();
+const [tierPrice, fee] = await registrar.quoteFor("myname", signer.address);
+const bulk: bigint = await registrar.bulkPriceOf(signer.address);
 
-const tx = await registrar.register("myname", signer.address, { value: fee });
+const tx = await registrar.register("myname", signer.address, { value: tierPrice + fee + bulk });
 await tx.wait();
 console.log("myname.arc is yours!");
 ```
